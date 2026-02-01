@@ -258,7 +258,7 @@ HessianFactor::HessianFactor(const GaussianFactorGraph& factors,
   // already running in parallel (e.g., when constructing multiple factors
   // concurrently), so there's no need to parallelize the inner
   // updateHessian loop here as well.
-#if defined(GTSAM_USE_TBB) && defined(GTSAM_TBB_BOUNDED_MEMORY_GROWTH_FLAG)
+#if defined(GTSAM_USE_TBB)
   constexpr DenseIndex kParallelThresholdHeuristic = 50;
   if (info_.rows() > kParallelThresholdHeuristic) {
     gttic(updateHessian_TBB);
