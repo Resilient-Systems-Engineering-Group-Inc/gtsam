@@ -23,11 +23,10 @@
 #include <gtsam/linear/GaussianConditional.h>
 #include <gtsam/linear/GaussianFactor.h>
 #include <gtsam/linear/JacobianFactor.h>
+#include <gtsam/linear/IndexedJunctionTreeBuilder.h>
 #include <gtsam/linear/MultifrontalClique.h>
 #include <gtsam/linear/MultifrontalSolver.h>
 #include <gtsam/linear/NoiseModel.h>
-#include <gtsam/symbolic/SymbolicEliminationTree.h>
-#include <gtsam/symbolic/SymbolicFactorGraph.h>
 #include <gtsam/symbolic/SymbolicJunctionTree.h>
 
 #include <algorithm>
@@ -129,28 +128,6 @@ PrecomputeScratch precomputeFromGraph(const GaussianFactorGraph& graph) {
     out.fixedKeys.insert(*jacobianFactor->begin());
   }
   return out;
-}
-
-// Build SymbolicFactorGraph from GaussianFactorGraph
-SymbolicFactorGraph buildSymbolicGraph(
-    const GaussianFactorGraph& graph,
-    const std::unordered_set<Key>& fixedKeys) {
-  SymbolicFactorGraph symbolicGraph;
-  symbolicGraph.reserve(graph.size());
-  for (size_t i = 0; i < graph.size(); ++i) {
-    if (!graph[i]) continue;
-    KeyVector keys;
-    keys.reserve(graph[i]->size());
-    for (Key key : graph[i]->keys()) {
-      if (!fixedKeys.count(key)) {
-        keys.push_back(key);
-      }
-    }
-    // Skip factors that are fully constrained away.
-    if (keys.empty()) continue;
-    symbolicGraph.emplace_shared<internal::IndexedSymbolicFactor>(keys, i);
-  }
-  return symbolicGraph;
 }
 
 // Sum the dimensions of frontal variables in a symbolic cluster.
@@ -582,10 +559,8 @@ MultifrontalSolver::PrecomputedData MultifrontalSolver::Precompute(
     }
   }
 
-  SymbolicFactorGraph symbolicGraph =
-      buildSymbolicGraph(graph, scratch.fixedKeys);
-  SymbolicEliminationTree eliminationTree(symbolicGraph, reducedOrdering);
-  SymbolicJunctionTree junctionTree(eliminationTree);
+  SymbolicJunctionTree junctionTree =
+      internal::buildIndexedJunctionTree(graph, reducedOrdering, scratch.fixedKeys);
 
   return MultifrontalSolver::PrecomputedData{
       std::move(scratch.dims), std::move(scratch.fixedKeys),
