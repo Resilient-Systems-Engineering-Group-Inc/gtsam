@@ -245,6 +245,11 @@ public:
                   OptionalJacobian<9, 9> H_this = {},
                   OptionalJacobian<9, 9> H_xib = {}) const;
   
+  /// The dual version of Adjoint
+  Vector9 AdjointTranspose(const Vector9& x,
+                           OptionalJacobian<9, 9> H_this = {},
+                           OptionalJacobian<9, 9> H_x = {}) const;
+
   /**
    * Compute the [ad(w,v)] operator as defined in [Kobilarov09siggraph], pg 11
    * but for the NavState [ad(w,v)] = [w^, zero3; v^, w^]
@@ -257,6 +262,13 @@ public:
   static Vector9 adjoint(const Vector9& xi, const Vector9& y,
                          OptionalJacobian<9, 9> Hxi = {},
                          OptionalJacobian<9, 9> H_y = {});
+
+  /**
+   * The dual version of adjoint action, acting on the dual space of the Lie-algebra vector space.
+   */
+  static Vector9 adjointTranspose(const Vector9& xi, const Vector9& y,
+                                  OptionalJacobian<9, 9> Hxi = {},
+                                  OptionalJacobian<9, 9> H_y = {});
 
   /// Derivative of Expmap
   static Matrix9 ExpmapDerivative(const Vector9& xi);

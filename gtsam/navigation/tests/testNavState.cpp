@@ -256,7 +256,7 @@ TEST(NavState, Compose) {
 }
 
 /* ************************************************************************* */
-// Check compose and its push-forward, another case
+// Check compose and its pushforward, another case
 TEST(NavState, Compose2) {
   const NavState& T1 = T;
   Matrix actual = (T1 * T2).matrix();
@@ -351,6 +351,49 @@ TEST(NavState, Between) {
 TEST(NavState, interpolate) {
   EXPECT(assert_equal(T2, interpolate(T2, T3, 0.0)));
   EXPECT(assert_equal(T3, interpolate(T2, T3, 1.0)));
+}
+
+/* ************************************************************************* */
+TEST(NavState, Lie) {
+  NavState nav_state_a(Rot3::Identity(), {0.0, 1.0, 2.0}, {1.0, -1.0, 1.0});
+  NavState nav_state_b(Rot3::Rx(M_PI_4), {0.0, 1.0, 3.0}, {1.0, -1.0, 2.0});
+  NavState nav_state_c(Rot3::Ry(M_PI / 180.0), {1.0, 1.0, 2.0},
+                       {3.0, -1.0, 1.0});
+
+  // TODO(Varun)
+  // logmap
+  // Matrix9 H1, H2;
+  // auto logmap_b = NavState::Create(Rot3::Identity(),
+  //                                         Vector3::Zero(), Vector3::Zero())
+  //                     .localCoordinates(nav_state_b, H1, H2);
+
+  // Matrix6 J1, J2;
+  // auto logmap_pose_b = Pose3::Create(Rot3(), Vector3::Zero())
+  //                          .localCoordinates(nav_state_b.pose(), J1, J2);
+
+  // //  Check retraction
+  // auto retraction_b = NavState().retract(logmap_b);
+  // CHECK(assert_equal(retraction_b, nav_state_b));
+
+  // // Test if the sum of the logmap is the same as the logmap of the product
+  // auto logmap_c = NavState::Create(Rot3::Identity(),
+  //                                         Vector3::Zero(), Vector3::Zero())
+  //                     .localCoordinates(nav_state_c);
+
+  // auto logmap_bc = NavState::Create(
+  //                       gtsam::Rot3::Identity(), Eigen::Vector3d::Zero(),
+  //                       Eigen::Vector3d::Zero(), {}, {}, {})
+  //                       .localCoordinates(nav_state_b * nav_state_c);
+  // Vector9 logmap_bc2 = NavState::Logmap(nav_state_b * nav_state_c);
+
+  // Vector9 logmap_bc_sum = logmap_b + logmap_c;
+  // std::cout << "logmap_bc = " << logmap_bc.transpose() << std::endl;
+  // std::cout << "logmap_bc2 = " << logmap_bc2.transpose() << std::endl;
+
+  // // std::cout << "logmap_bc + logmap_c = " << logmap_bc_sum.transpose() << std::endl;
+  // // std::cout << "logmap_b + logmap_c = " << (NavState::Logmap(nav_state_b) + NavState::Logmap(nav_state_c)).transpose() << std::endl;
+  // // std::cout << "logmap_bc = " << logmap_bc.transpose() << std::endl;
+  // // CHECK(assert_equal(logmap_bc_sum, logmap_bc));
 }
 
 /* ************************************************************************* */
@@ -554,6 +597,16 @@ NavState expected(expectedR, expectedV, expectedP);
 }  // namespace screwNavState
 
 /* ************************************************************************* */
+// Checks correct exponential map (Expmap) with brute force matrix exponential
+TEST(NavState, Expmap_c_full) {
+  //TODO(Varun)
+  // EXPECT(assert_equal(screwNavState::expected,
+  //                     expm<NavState>(screwNavState::xi), 1e-6));
+  // EXPECT(assert_equal(screwNavState::expected,
+  //                     NavState::Expmap(screwNavState::xi), 1e-6));
+}
+
+/* ************************************************************************* */
 // assert that T*exp(xi)*T^-1 is equal to exp(Ad_T(xi))
 TEST(NavState, Adjoint_full) {
   NavState expected = T * NavState::Expmap(screwNavState::xi) * T.inverse();
@@ -570,16 +623,67 @@ TEST(NavState, Adjoint_full) {
 }
 
 /* ************************************************************************* */
+// assert that T*wedge(xi)*T^-1 is equal to wedge(Ad_T(xi))
+TEST(NavState, Adjoint_hat) {
+  //TODO(Varun)
+  // auto hat = [](const Vector& xi) { return ::wedge<NavState>(xi); };
+  // Matrix5 expected = T.matrix() * hat(screwNavState::xi) * T.matrix().inverse();
+  // Matrix5 xiprime = hat(T.Adjoint(screwNavState::xi));
+
+  // EXPECT(assert_equal(expected, xiprime, 1e-6));
+
+  // Matrix5 expected2 =
+  //     T2.matrix() * hat(screwNavState::xi) * T2.matrix().inverse();
+  // Matrix5 xiprime2 = hat(T2.Adjoint(screwNavState::xi));
+  // EXPECT(assert_equal(expected2, xiprime2, 1e-6));
+
+  // Matrix5 expected3 =
+  //     T3.matrix() * hat(screwNavState::xi) * T3.matrix().inverse();
+
+  // Matrix5 xiprime3 = hat(T3.Adjoint(screwNavState::xi));
+  // EXPECT(assert_equal(expected3, xiprime3, 1e-6));
+}
+
+/* ************************************************************************* */
 TEST(NavState, Adjoint_compose_full) {
   // To debug derivatives of compose, assert that
   // T1*T2*exp(Adjoint(inv(T2),x) = T1*exp(x)*T2
   const NavState& T1 = T;
-  Vector x =
-      (Vector(9) << 0.1, 0.1, 0.1, 0.4, 0.2, 0.8, 0.4, 0.2, 0.8).finished();
+  Vector9 x;
+  x << 0.1, 0.1, 0.1, 0.4, 0.2, 0.8, 0.4, 0.2, 0.8;
   NavState expected = T1 * NavState::Expmap(x) * T2;
   Vector y = T2.inverse().Adjoint(x);
   NavState actual = T1 * T2 * NavState::Expmap(y);
   EXPECT(assert_equal(expected, actual, 1e-6));
+}
+
+/* ************************************************************************* */
+TEST(NavState, expmaps_galore_full) {
+  Vector xi;
+  //TODO(Varun)
+  // NavState actual;
+  // xi = (Vector(9) << 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9).finished();
+  // actual = NavState::Expmap(xi);
+  // EXPECT(assert_equal(expm<NavState>(xi), actual, 1e-6));
+  // EXPECT(assert_equal(xi, NavState::Logmap(actual), 1e-6));
+
+  // xi = (Vector(9) << 0.1, -0.2, 0.3, -0.4, 0.5, -0.6, -0.7, -0.8, -0.9)
+  //          .finished();
+  // for (double theta = 1.0; 0.3 * theta <= M_PI; theta *= 2) {
+  //   Vector txi = xi * theta;
+  //   actual = NavState::Expmap(txi);
+  //   EXPECT(assert_equal(expm<NavState>(txi, 30), actual, 1e-6));
+  //   Vector log = NavState::Logmap(actual);
+  //   EXPECT(assert_equal(actual, NavState::Expmap(log), 1e-6));
+  //   EXPECT(assert_equal(txi, log, 1e-6));  // not true once wraps
+  // }
+
+  // // Works with large v as well, but expm needs 10 iterations!
+  // xi =
+  //     (Vector(9) << 0.2, 0.3, -0.8, 100.0, 120.0, -60.0, 12, 14, 45).finished();
+  // actual = NavState::Expmap(xi);
+  // EXPECT(assert_equal(expm<NavState>(xi, 10), actual, 1e-5));
+  // EXPECT(assert_equal(xi, NavState::Logmap(actual), 1e-9));
 }
 
 /* ************************************************************************* */
@@ -692,8 +796,8 @@ TEST(NavState, manifold_expmap) {
 TEST(NavState, subgroups) {
   // Frank - Below only works for correct "Agrawal06iros style expmap
   // lines in canonical coordinates correspond to Abelian subgroups in SE(3)
-  Vector d =
-      (Vector(9) << 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9).finished();
+  Vector9 d;
+  d << 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9;
   // exp(-d)=inverse(exp(d))
   EXPECT(assert_equal(NavState::Expmap(-d), NavState::Expmap(d).inverse()));
   // exp(5d)=exp(2*d+3*d)=exp(2*d)exp(3*d)=exp(3*d)exp(2*d)
