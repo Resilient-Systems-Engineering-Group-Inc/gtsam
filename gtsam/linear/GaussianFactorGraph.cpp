@@ -28,6 +28,9 @@
 #include <gtsam/base/debug.h>
 #include <gtsam/base/timing.h>
 #include <gtsam/base/cholesky.h>
+#include <gtsam/base/treeTraversal-inst.h>
+#include <gtsam/linear/IndexedJunctionTreeBuilder.h>
+#include <gtsam/symbolic/SymbolicJunctionTree.h>
 
 using namespace std;
 using namespace gtsam;
@@ -345,6 +348,96 @@ namespace gtsam {
   VectorValues GaussianFactorGraph::optimize(const Ordering& ordering, const Eliminate& function) const {
     gttic(GaussianFactorGraph_optimize);
     return BaseEliminateable::eliminateMultifrontal(ordering, function)->optimize();
+  }
+
+  /* ************************************************************************* */
+  namespace {
+  // Helper struct for cluster elimination traversal
+  struct ClusterEliminationData {
+    ClusterEliminationData* const parentData;
+    size_t myIndexInParent;
+    std::vector<GaussianFactor::shared_ptr> childFactors;
+    GaussianBayesTreeClique::shared_ptr bayesTreeNode;
+
+    ClusterEliminationData(ClusterEliminationData* p, size_t)
+        : parentData(p),
+          bayesTreeNode(std::make_shared<GaussianBayesTreeClique>()) {
+      if (parentData) {
+        myIndexInParent = parentData->childFactors.size();
+        parentData->childFactors.push_back(nullptr);
+        if (parentData->parentData)
+          bayesTreeNode->parent_ = parentData->bayesTreeNode;
+        parentData->bayesTreeNode->children.push_back(bayesTreeNode);
+      } else {
+        myIndexInParent = 0;
+      }
+    }
+  };
+
+  // Post-order visitor functor for elimination
+  class EliminationPostOrderVisitor {
+    const GaussianFactorGraph& graph_;
+    const GaussianFactorGraph::Eliminate& function_;
+
+   public:
+    EliminationPostOrderVisitor(const GaussianFactorGraph& graph,
+                                const GaussianFactorGraph::Eliminate& function)
+        : graph_(graph), function_(function) {}
+
+    void operator()(const SymbolicJunctionTree::sharedNode& cluster,
+                    ClusterEliminationData& myData) {
+      GaussianFactorGraph gatheredFactors;
+      // Gather factors from IndexedSymbolicFactor
+      for (const auto& factor : cluster->factors) {
+        auto indexed = std::static_pointer_cast<internal::IndexedSymbolicFactor>(factor);
+        gatheredFactors.push_back(graph_[indexed->index_]);
+      }
+      for (const auto& childFactor : myData.childFactors)
+        if (childFactor) gatheredFactors.push_back(childFactor);
+
+      auto result = function_(gatheredFactors, cluster->orderedFrontalKeys);
+      myData.bayesTreeNode->setEliminationResult(result);
+
+      if (myData.parentData && !result.second->empty())
+        myData.parentData->childFactors[myData.myIndexInParent] = result.second;
+    }
+  };
+  }  // anonymous namespace
+
+  namespace internal {
+  /* ************************************************************************* */
+  std::shared_ptr<GaussianBayesTree> eliminateGaussianGraph(
+      const SymbolicJunctionTree& indexedJunctionTree,
+      const GaussianFactorGraph& graph,
+      const GaussianFactorGraph::Eliminate& function) {
+    auto bayesTree = std::make_shared<GaussianBayesTree>();
+    ClusterEliminationData rootsContainer(nullptr, indexedJunctionTree.roots().size());
+
+    // Pre-order visitor - creates the ClusterEliminationData structure
+    auto visitorPre = [](const SymbolicJunctionTree::sharedNode& node,
+                         ClusterEliminationData& parentData) {
+      ClusterEliminationData myData(&parentData, node->nrChildren());
+      myData.bayesTreeNode->problemSize_ = node->problemSize_;
+      return myData;
+    };
+
+    // Use depth-first traversal with pre-order and post-order visitors
+    EliminationPostOrderVisitor visitorPost(graph, function);
+    treeTraversal::DepthFirstForest(indexedJunctionTree, rootsContainer, visitorPre,
+                                    visitorPost);
+
+    for (const auto& rootClique : rootsContainer.bayesTreeNode->children)
+      bayesTree->insertRoot(rootClique);
+
+    return bayesTree;
+  }
+  }  // namespace internal
+
+  /* ************************************************************************* */
+  VectorValues GaussianFactorGraph::optimize(
+      const SymbolicJunctionTree& indexedJunctionTree, const Eliminate& function) const {
+    gttic(GaussianFactorGraph_optimize);
+    return internal::eliminateGaussianGraph(indexedJunctionTree, *this, function)->optimize();
   }
 
   /* ************************************************************************* */

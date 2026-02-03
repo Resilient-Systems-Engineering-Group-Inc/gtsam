@@ -21,6 +21,7 @@
 #include <gtsam/nonlinear/internal/NonlinearOptimizerState.h>
 #include <gtsam/nonlinear/LevenbergMarquardtParams.h>
 #include <gtsam/linear/GaussianEliminationTree.h>
+#include <gtsam/linear/IndexedJunctionTreeBuilder.h>
 #include <gtsam/linear/VectorValues.h>
 #include <gtsam/linear/SubgraphSolver.h>
 #include <gtsam/linear/PCGSolver.h>
@@ -139,8 +140,14 @@ VectorValues NonlinearOptimizer::solve(const GaussianFactorGraph& gfg,
   // Check which solver we are using
   if (params.isMultifrontal()) {
     // Multifrontal QR or Cholesky (decided by params.getEliminationFunction())
-    if (params.ordering)
-      delta = gfg.optimize(*params.ordering, params.getEliminationFunction());
+    if (params.ordering) {
+      if (!indexedJunctionTreeCache_) {
+        auto tree = internal::buildIndexedJunctionTree(gfg, *params.ordering);
+        indexedJunctionTreeCache_ = std::make_unique<const SymbolicJunctionTree>(std::move(tree));
+      }
+      
+      delta = gfg.optimize(*indexedJunctionTreeCache_, params.getEliminationFunction());
+    }
     else
       delta = gfg.optimize(params.getEliminationFunction());
   } else if (params.isSequential()) {

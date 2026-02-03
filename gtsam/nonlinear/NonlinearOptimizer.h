@@ -27,6 +27,7 @@ namespace internal {
 struct NonlinearOptimizerState;
 }
 class NonlinearMultifrontalSolver;
+class SymbolicJunctionTree;
 
 /**
  * This is the abstract interface for classes that can optimize for the
@@ -85,6 +86,10 @@ class GTSAM_EXPORT NonlinearOptimizer {
   /// Solver for multifrontal Cholesky, lazily created
   mutable std::unique_ptr<NonlinearMultifrontalSolver>
       nonlinearMultifrontalSolver_;
+
+ private:
+  /// Symbolic junction tree
+  mutable std::unique_ptr<const SymbolicJunctionTree> indexedJunctionTreeCache_;
 
  public:
   /** A shared pointer to this class */

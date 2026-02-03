@@ -40,6 +40,7 @@ namespace gtsam {
   class GaussianEliminationTree;
   class GaussianBayesTree;
   class GaussianJunctionTree;
+  class SymbolicJunctionTree;
 
   /* ************************************************************************* */
   template<> struct EliminationTraits<GaussianFactorGraph>
@@ -321,6 +322,13 @@ namespace gtsam {
      *  followed by back-substitution in the Bayes tree resulting from elimination.  Is equivalent
      *  to calling graph.eliminateMultifrontal()->optimize(). */
     VectorValues optimize(const Ordering& ordering,
+      const Eliminate& function = EliminationTraitsType::DefaultEliminate) const;
+
+    /** Solve the factor graph using the provided SymbolicJunctionTree structure.
+     *  Performs multifrontal variable elimination using the given junction tree,
+     *  followed by back-substitution in the resulting Bayes tree.
+     *  @note The SymbolicJunctionTree must be created using IndexedJunctionTreeBuilder.h */
+    VectorValues optimize(const SymbolicJunctionTree& indexedJunctionTree,
       const Eliminate& function = EliminationTraitsType::DefaultEliminate) const;
 
     /**
